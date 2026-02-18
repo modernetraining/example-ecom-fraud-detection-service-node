@@ -4,6 +4,7 @@ var ApiResponse = require('@example-ecom/common').ApiResponse;
 var schemas = require('@example-ecom/common').schemas;
 var kycClient = require('../clients/kyc-client');
 var riskClient = require('../clients/risk-client');
+var cryptoUtils = require('@example-ecom/common').cryptoUtils;
 var logger = require('../config/logger');
 
 function checkFraud(req, res, next) {
@@ -28,6 +29,11 @@ function checkFraud(req, res, next) {
 
       return riskClient.assessRisk(amount)
         .then(function(riskResponse) {
+          if (riskResponse.data && riskResponse.data.hash) {
+            var expectedHash = cryptoUtils.hashData(JSON.stringify({ amount: riskResponse.data.amount, riskScore: riskResponse.data.riskScore }));
+            logger.info('Risk score hash verified: ' + (expectedHash === riskResponse.data.hash));
+          }
+
           if (riskResponse.data && riskResponse.data.riskScore === 'HIGH') {
             return res.json(ApiResponse.success({
               status: 'BLOCKED',
